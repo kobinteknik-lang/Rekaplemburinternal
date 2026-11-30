@@ -59,6 +59,7 @@
     justify-content: center;
     gap: 12px;
     margin-top: 20px;
+    flex-wrap: wrap;
   }
   .tab-btn {
     background: rgba(255, 255, 255, 0.1);
@@ -105,11 +106,6 @@
   h2 { font-size: 19px; margin: 0; color: #0f172a; font-weight: 700; letter-spacing: -0.01em;}
   
   /* Grid Auto-sizing */
-  .form-grid { 
-    display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); 
-    gap: 20px; 
-  }
   .dashboard-filters { 
     display: grid; 
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); 
@@ -127,22 +123,20 @@
   /* Estetik Fields & Inputs */
   .field { display: flex; flex-direction: column; gap: 8px; }
   label { font-size: 13px; font-weight: 600; color: #334155; }
-  input, select { 
+  select { 
     width: 100%; border: 1px solid #cbd5e1; border-radius: var(--radius-md); 
     padding: 12px 16px; font: inherit; font-size: 14px; 
     background: rgba(255, 255, 255, 0.9); 
     color: var(--text-main); outline: none; transition: all 0.3s ease; 
     box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
   }
-  input:focus, select:focus { 
+  select:focus { 
     border-color: var(--primary); 
     background: #ffffff;
     box-shadow: 0 0 0 4px var(--primary-glow); 
   }
-  input[readonly] { background: rgba(241, 245, 249, 0.6); color: var(--text-muted); border-color: transparent; }
   
   /* Estetik Buttons */
-  .actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
   button { 
     border: 0; border-radius: var(--radius-md); padding: 12px 20px; font: inherit; 
     font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); 
@@ -151,20 +145,8 @@
   button:active { transform: scale(0.97); }
   button:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
   
-  .primary { 
-    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); 
-    color: white; 
-    box-shadow: 0 4px 14px var(--primary-glow);
-  }
-  .primary:hover { 
-    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4); 
-    transform: translateY(-2px);
-  }
-  .secondary { background: rgba(255, 255, 255, 0.8); color: var(--text-main); border: 1px solid #cbd5e1; }
-  .secondary:hover { background: #ffffff; border-color: #94a3b8; transform: translateY(-2px); }
-  
-  .outline.small { background: transparent; border: 1px solid #cbd5e1; padding: 6px 12px; font-size: 12px; border-radius: 8px;}
-  .outline.small:hover { background: rgba(255,255,255,0.5); }
+  .outline.small { background: rgba(255, 255, 255, 0.7); border: 1px solid #cbd5e1; padding: 8px 14px; font-size: 12px; border-radius: 8px; color: var(--text-main); }
+  .outline.small:hover { background: #ffffff; border-color: #94a3b8; }
   
   .danger.small { background: #fee2e2; color: var(--danger); padding: 6px 12px; font-size: 12px; border-radius: 8px;}
   .danger.small:hover { background: #fca5a5; color: #7f1d1d;}
@@ -185,10 +167,10 @@
   /* Desain Tabel Bersih */
   .table-wrap { 
     overflow-x: auto; border: 1px solid rgba(226, 232, 240, 0.7); 
-    border-radius: var(--radius-md); max-height: 500px; overflow-y: auto;
+    border-radius: var(--radius-md); max-height: 550px; overflow-y: auto;
     background: rgba(255, 255, 255, 0.5);
   }
-  table { border-collapse: collapse; width: 100%; min-width: 1000px; text-align: left; }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; text-align: left; }
   th, td { padding: 16px; border-bottom: 1px solid rgba(226, 232, 240, 0.7); font-size: 14px; }
   th { 
     background: rgba(248, 250, 252, 0.9); backdrop-filter: blur(8px);
@@ -232,8 +214,6 @@
     .container { padding: 0 16px 30px; }
     .panel { padding: 20px; }
     .stat strong { font-size: 26px; }
-    .actions { flex-direction: column; }
-    .actions button { width: 100%; }
   }
 </style>
 </head>
@@ -242,109 +222,27 @@
 <header>
   <div class="header-inner">
     <h1>Rekapitulasi Lembur</h1>
-    <p>Sistem pencatatan lembur karyawan terintegrasi Google Sheets</p>
+    <p>Monitoring & analitik data lembur karyawan dari Google Sheets</p>
     
     <!-- Navigasi Menu / Halaman Terpisah -->
     <div class="nav-tabs">
-      <button class="tab-btn active" onclick="switchTab('inputTab', this)">Form & Data Lembur</button>
-      <button class="tab-btn" onclick="switchTab('dashboardTab', this)">Dashboard & Grafik Tren</button>
+      <button class="tab-btn active" onclick="switchTab('dashboardTab', this)">Dashboard & Grafik Tren</button>
+      <button class="tab-btn" onclick="switchTab('historyTab', this)">Riwayat Data Lembur</button>
     </div>
   </div>
 </header>
 
 <main class="container">
 
-  <!-- HALAMAN 1: FORM & DATA LEMBUR -->
-  <div id="inputTab" class="tab-content active">
-    <!-- PANEL FORM INPUT -->
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Form Input Lembur</h2>
-      </div>
-      <form id="overtimeForm">
-        <div class="form-grid">
-          <div class="field">
-            <label for="date">Tanggal *</label>
-            <input type="date" id="date" required>
-          </div>
-          <div class="field">
-            <label for="nik">Pilih NIK *</label>
-            <input id="nik" list="employeeOptions" placeholder="Ketik NIK..." autocomplete="off" required>
-            <datalist id="employeeOptions"></datalist>
-          </div>
-          <div class="field">
-            <label for="name">Nama Karyawan</label>
-            <input id="name" placeholder="Otomatis terisi..." readonly required>
-          </div>
-          <div class="field">
-            <label for="category">Kategori *</label>
-            <select id="category" required>
-              <option value="">Pilih Kategori...</option>
-              <option value="Outsourcing">Outsourcing</option>
-              <option value="Kobin">Kobin</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="department">Engineering / Workshop *</label>
-            <select id="department" required>
-              <option value="">Pilih Bagian...</option>
-              <option value="ENGINEERING">ENGINEERING</option>
-              <option value="WORKSHOP">WORKSHOP</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="description">Pekerjaan *</label>
-            <input id="description" placeholder="Deskripsi pekerjaan..." required>
-          </div>
-          <div class="field">
-            <label for="hours">Durasi (Jam) *</label>
-            <input type="number" id="hours" step="0.5" min="0.5" placeholder="Contoh: 2 atau 2.5" required>
-          </div>
-        </div>
-        <div class="actions">
-          <button class="primary" type="submit" id="saveBtn">Simpan Data</button>
-          <button class="secondary" type="button" id="resetBtn">Reset Form</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- PANEL TABEL DATA -->
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Riwayat Data Lembur</h2>
-        <button class="outline small" type="button" id="refreshBtn">
-          <svg style="width:14px;height:14px;margin-right:6px;vertical-align:middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-          Muat Ulang
-        </button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Tanggal</th>
-              <th>Kategori Hari</th>
-              <th>Kategori</th>
-              <th>NIK</th>
-              <th>Nama Karyawan</th>
-              <th>Bagian</th>
-              <th>Pekerjaan</th>
-              <th>Durasi</th>
-              <th style="width: 80px; text-align: center;">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-        <div id="emptyState" class="empty">Memuat data dari Google Sheets...</div>
-      </div>
-    </section>
-  </div>
-
-  <!-- HALAMAN 2: DASHBOARD & GRAFIK TREN -->
-  <div id="dashboardTab" class="tab-content">
+  <!-- HALAMAN 1: DASHBOARD & GRAFIK TREN -->
+  <div id="dashboardTab" class="tab-content active">
     <section class="panel">
       <div class="panel-head">
         <h2>Dashboard Analitik & Tren Lembur</h2>
+        <button class="outline small" type="button" onclick="loadData(true)">
+          <svg style="width:14px;height:14px;margin-right:6px;vertical-align:middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          Muat Ulang Data
+        </button>
       </div>
 
       <!-- FILTER DASHBOARD -->
@@ -369,8 +267,6 @@
           <label for="dashCategory">Filter Kategori</label>
           <select id="dashCategory">
             <option value="">Semua Kategori</option>
-            <option value="Outsourcing">Outsourcing</option>
-            <option value="Kobin">Kobin</option>
           </select>
         </div>
         <div class="field">
@@ -386,13 +282,11 @@
           <label for="dashDept">Filter Bagian</label>
           <select id="dashDept">
             <option value="">Semua Bagian</option>
-              <option value="ENGINEERING">ENGINEERING</option>
-              <option value="WORKSHOP">WORKSHOP</option>
           </select>
         </div>
         <div class="field">
-          <label for="dashName">Filter Karyawan</label>
-          <select id="dashName"><option value="">Semua Karyawan</option></select>
+          <label for="dashName">Filter Nama</label>
+          <select id="dashName"><option value="">Semua Nama</option></select>
         </div>
       </div>
 
@@ -422,6 +316,38 @@
     </section>
   </div>
 
+  <!-- HALAMAN 2: RIWAYAT DATA LEMBUR -->
+  <div id="historyTab" class="tab-content">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Riwayat Data Lembur</h2>
+        <button class="outline small" type="button" onclick="loadData(true)">
+          <svg style="width:14px;height:14px;margin-right:6px;vertical-align:middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          Muat Ulang Data
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Kategori</th>
+              <th>NIK</th>
+              <th>Nama</th>
+              <th>Bagian</th>
+              <th>Pekerjaan</th>
+              <th>Durasi</th>
+              <th style="width: 80px; text-align: center;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        <div id="emptyState" class="empty">Memuat data dari Google Sheets...</div>
+      </div>
+    </section>
+  </div>
+
 </main>
 
 <div class="toast" id="toast" role="status"></div>
@@ -444,9 +370,48 @@ const nationalHolidays2026 = [
   "2026-08-17", "2026-08-24", "2026-12-25"
 ];
 
+function formatDateYMD(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  const ymdMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (ymdMatch) return ymdMatch[1];
+
+  const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    const dd = dmyMatch[1].padStart(2, '0');
+    const mm = dmyMatch[2].padStart(2, '0');
+    const yyyy = dmyMatch[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return str;
+}
+
+function normalizeRecord(raw) {
+  return {
+    id: raw.id ?? raw.ID ?? '',
+    date: formatDateYMD(raw.date ?? raw.Tanggal ?? raw.tanggal ?? ''),
+    category: String(raw.category ?? raw.Kategori ?? raw.kategori ?? '').trim(),
+    nik: String(raw.nik ?? raw.NIK ?? raw.Nik ?? '').trim(),
+    name: String(raw.name ?? raw.Nama ?? raw.nama ?? raw['Nama Karyawan'] ?? '').trim(),
+    department: String(raw.department ?? raw.Bagian ?? raw.bagian ?? '').trim(),
+    description: String(raw.description ?? raw.Pekerjaan ?? raw.pekerjaan ?? '').trim(),
+    hours: Number(raw.hours ?? raw.Durasi ?? raw.durasi ?? 0) || 0
+  };
+}
+
 function getDayCategory(dateString) {
   if (!dateString) return "Hari Biasa";
-  const dateObj = new Date(dateString);
+  const parts = dateString.split('-');
+  if (parts.length !== 3) return "Hari Biasa";
+  const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   const dayOfWeek = dateObj.getDay(); // 0 adalah Minggu
   
   if (nationalHolidays2026.includes(dateString)) {
@@ -463,16 +428,16 @@ function switchTab(tabId, btn) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   $(tabId).classList.add('active');
   btn.classList.add('active');
-  if(tabId === 'dashboardTab') {
+  if (tabId === 'dashboardTab') {
     renderChart();
   }
 }
 
-function esc(v){
+function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function toast(msg, error = false){
+function toast(msg, error = false) {
   const e = $('toast');
   e.textContent = msg;
   e.className = 'toast' + (error ? ' error' : '');
@@ -490,7 +455,7 @@ function runBackend(action, payload = {}) {
         .withFailureHandler(reject)[action](payload);
     } else {
       const isGet = (action === 'listEmployees' || action === 'listRecords');
-      let url = `${SCRIPT_URL}?action=${encodeURIComponent(action)}`;
+      const url = `${SCRIPT_URL}?action=${encodeURIComponent(action)}`;
       
       const options = {
         method: isGet ? 'GET' : 'POST',
@@ -515,39 +480,52 @@ function runBackend(action, payload = {}) {
   });
 }
 
-function fillEmployeeName(){
-  const inputNik = $('nik').value.trim();
-  const emp = employees.find(e => String(e.nik).trim() === inputNik);
-  
-  if(emp) {
-    $('name').value = emp.name;
-    // Hanya isi otomatis jika di database karyawan ada isinya (tidak menimpa pilihan manual jika kosong)
-    if(emp.department && $('department')) {
-      $('department').value = emp.department;
-    }
-  } else {
-    $('name').value = '';
-  }
+function populateFilterOptions() {
+  const years = [...new Set(records.map(r => r.date ? r.date.split('-')[0] : null).filter(Boolean))].sort().reverse();
+  const categories = [...new Set(records.map(r => r.category).filter(Boolean))].sort();
+  const departments = [...new Set(records.map(r => r.department).filter(Boolean))].sort();
+
+  const employeeNamesFromSheet = employees.map(e => String(e.name ?? e.Nama ?? '').trim()).filter(Boolean);
+  const recordNames = records.map(r => r.name).filter(Boolean);
+  const names = [...new Set([...employeeNamesFromSheet, ...recordNames])].sort((a, b) => a.localeCompare(b, 'id'));
+
+  const prevYear = $('dashYear').value;
+  const prevCategory = $('dashCategory').value;
+  const prevDept = $('dashDept').value;
+  const prevName = $('dashName').value;
+
+  $('dashYear').innerHTML = '<option value="">Semua Tahun</option>' +
+    years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+  if (years.includes(prevYear)) $('dashYear').value = prevYear;
+
+  $('dashCategory').innerHTML = '<option value="">Semua Kategori</option>' +
+    categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if (categories.includes(prevCategory)) $('dashCategory').value = prevCategory;
+
+  $('dashDept').innerHTML = '<option value="">Semua Bagian</option>' +
+    departments.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  if (departments.includes(prevDept)) $('dashDept').value = prevDept;
+
+  $('dashName').innerHTML = '<option value="">Semua Nama</option>' +
+    names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (names.includes(prevName)) $('dashName').value = prevName;
 }
 
-function loadEmployees(){
+function loadEmployees() {
   runBackend('listEmployees')
     .then(data => {
       employees = Array.isArray(data) ? data : [];
-      $('employeeOptions').innerHTML = employees.map(e => 
-        `<option value="${esc(e.nik)}">${esc(e.name)}</option>`
-      ).join('');
-      
-      $('dashName').innerHTML = '<option value="">Semua Karyawan</option>' + 
-        employees.map(e => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+      populateFilterOptions();
     })
-    .catch(() => toast('Gagal memuat database karyawan.', true));
+    .catch(() => {
+      populateFilterOptions();
+    });
 }
 
-function getFilteredRecords(){
+function getFilteredRecords() {
   const year = $('dashYear').value;
   const month = $('dashMonth').value;
-  const category = $('dashCategory').value;
+  const category = $('dashCategory').value.toLowerCase();
   const dayType = $('dashDayType').value;
   const dept = $('dashDept').value.toLowerCase();
   const name = $('dashName').value.toLowerCase();
@@ -559,10 +537,10 @@ function getFilteredRecords(){
     
     const matchYear = !year || rYear === year;
     const matchMonth = !month || rMonth === month;
-    const matchCategory = !category || r.category === category;
+    const matchCategory = !category || r.category.toLowerCase() === category;
     const matchDayType = !dayType || computedDayType === dayType;
-    const matchDept = !dept || (r.department && r.department.toLowerCase() === dept);
-    const matchName = !name || (r.name && r.name.toLowerCase() === name);
+    const matchDept = !dept || r.department.toLowerCase() === dept;
+    const matchName = !name || r.name.toLowerCase() === name;
 
     return matchYear && matchMonth && matchCategory && matchDayType && matchDept && matchName;
   });
@@ -572,27 +550,15 @@ function renderTable() {
   const rows = getFilteredRecords();
 
   $('tableBody').innerHTML = rows.map(r => {
-    const dayCat = getDayCategory(r.date);
-    let badgeColor = '#64748b';
-    let badgeBg = 'rgba(241,245,249,0.7)';
-    if(dayCat === 'Hari Minggu') {
-      badgeColor = '#d97706';
-      badgeBg = 'rgba(254,243,199,0.7)';
-    } else if(dayCat === 'Hari Libur Nasional') {
-      badgeColor = '#dc2626';
-      badgeBg = 'rgba(254,226,226,0.7)';
-    }
-
     return `
       <tr>
         <td>${esc(r.date)}</td>
-        <td><span style="color: ${badgeColor}; background: ${badgeBg}; padding: 4px 8px; border-radius: 6px; font-weight: 500; font-size: 12px;">${esc(dayCat)}</span></td>
         <td><span style="background: rgba(16,185,129,0.1); color: #059669; padding: 4px 8px; border-radius: 6px; font-weight: 500; font-size: 12px;">${esc(r.category || '-')}</span></td>
-        <td><span style="font-family: monospace; color: #64748b; background: rgba(241,245,249,0.7); padding: 4px 6px; border-radius: 4px;">${esc(r.nik)}</span></td>
-        <td><strong style="color: #334155;">${esc(r.name)}</strong></td>
+        <td><span style="font-family: monospace; color: #64748b; background: rgba(241,245,249,0.7); padding: 4px 6px; border-radius: 4px;">${esc(r.nik || '-')}</span></td>
+        <td><strong style="color: #334155;">${esc(r.name || '-')}</strong></td>
         <td><span style="background: rgba(79,70,229,0.1); color: #4f46e5; padding: 4px 8px; border-radius: 6px; font-weight: 500; font-size: 12px;">${esc(r.department || '-')}</span></td>
-        <td>${esc(r.description)}</td>
-        <td><strong style="color: #4f46e5;">${Number(r.hours || 0)} Jam</strong></td>
+        <td>${esc(r.description || '-')}</td>
+        <td><strong style="color: #4f46e5;">${r.hours} Jam</strong></td>
         <td style="text-align: center;">
           <button class="danger small" onclick="deleteRecord('${esc(r.id)}')">Hapus</button>
         </td>
@@ -604,7 +570,7 @@ function renderTable() {
   $('emptyState').textContent = records.length ? 'Tidak ada data sesuai filter.' : 'Belum ada data lembur.';
 
   const totalHours = rows.reduce((acc, r) => acc + (Number(r.hours) || 0), 0);
-  const uniquePeople = new Set(rows.map(r => r.nik || r.name)).size;
+  const uniquePeople = new Set(rows.map(r => r.nik || r.name).filter(Boolean)).size;
 
   $('statCount').textContent = rows.length;
   $('statHours').innerHTML = `${totalHours} <span style="font-size:16px;color:#64748b;">Jam</span>`;
@@ -617,7 +583,7 @@ function renderChart() {
   const groupedData = {};
   rows.forEach(r => {
     const key = r.date;
-    if(!groupedData[key]) groupedData[key] = 0;
+    if (!groupedData[key]) groupedData[key] = 0;
     groupedData[key] += Number(r.hours || 0);
   });
 
@@ -668,26 +634,20 @@ function renderChart() {
 
 function render() {
   renderTable();
-  if($('dashboardTab').classList.contains('active')) {
+  if ($('dashboardTab').classList.contains('active')) {
     renderChart();
   }
 }
 
-function loadData(showMessage = false){
+function loadData(showMessage = false) {
   $('emptyState').style.display = 'block';
   $('emptyState').textContent = 'Memuat data dari Google Sheets...';
   $('tableBody').innerHTML = '';
 
   runBackend('listRecords')
     .then(data => {
-      records = Array.isArray(data) ? data : [];
-      
-      const years = [...new Set(records.map(r => r.date ? r.date.split('-')[0] : null).filter(Boolean))].sort().reverse();
-      const currentYear = $('dashYear').value;
-      $('dashYear').innerHTML = '<option value="">Semua Tahun</option>' + 
-        years.map(y => `<option value="${y}">${y}</option>`).join('');
-      if (years.includes(currentYear)) $('dashYear').value = currentYear;
-
+      records = Array.isArray(data) ? data.map(normalizeRecord) : [];
+      populateFilterOptions();
       render();
       if (showMessage) toast('Data berhasil diperbarui.');
     })
@@ -696,50 +656,6 @@ function loadData(showMessage = false){
       toast(err && err.message ? err.message : 'Gagal memuat data.', true);
     });
 }
-
-$('nik').addEventListener('input', fillEmployeeName);
-$('nik').addEventListener('change', fillEmployeeName);
-
-$('overtimeForm').addEventListener('submit', e => {
-  e.preventDefault();
-  fillEmployeeName();
-
-  const payload = {
-    date: $('date').value,
-    nik: $('nik').value.trim(),
-    name: $('name').value.trim(),
-    category: $('category').value,
-    department: $('department').value,
-    description: $('description').value.trim(),
-    hours: $('hours').value
-  };
-
-  if (!payload.name) {
-    toast('NIK tidak ditemukan di Database Karyawan!', true);
-    return;
-  }
-
-  $('saveBtn').disabled = true;
-  $('saveBtn').textContent = 'Menyimpan...';
-
-  runBackend('saveRecord', payload)
-    .then(res => {
-      $('saveBtn').disabled = false;
-      $('saveBtn').textContent = 'Simpan Data';
-      toast(res.message || 'Data lembur berhasil disimpan!');
-      
-      $('overtimeForm').reset();
-      $('name').value = '';
-      $('date').value = new Date().toISOString().split('T')[0];
-
-      loadData();
-    })
-    .catch(err => {
-      $('saveBtn').disabled = false;
-      $('saveBtn').textContent = 'Simpan Data';
-      toast(err && err.message ? err.message : 'Gagal menyimpan data.', true);
-    });
-});
 
 window.deleteRecord = id => {
   if (!confirm('Yakin ingin menghapus baris data lembur ini?')) return;
@@ -751,16 +667,8 @@ window.deleteRecord = id => {
     .catch(err => toast(err && err.message ? err.message : 'Gagal menghapus data.', true));
 };
 
-$('resetBtn').addEventListener('click', () => {
-  $('overtimeForm').reset();
-  $('name').value = '';
-  $('date').value = new Date().toISOString().split('T')[0];
-});
-
-$('refreshBtn').addEventListener('click', () => loadData(true));
 ['dashYear', 'dashMonth', 'dashCategory', 'dashDayType', 'dashDept', 'dashName'].forEach(id => $(id).addEventListener('change', render));
 
-$('date').value = new Date().toISOString().split('T')[0];
 loadEmployees();
 loadData();
 </script>
