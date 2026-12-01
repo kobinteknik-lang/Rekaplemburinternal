@@ -300,13 +300,45 @@
   /* FILTER BAR */
   .dashboard-filters {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
     gap: 13px;
-    margin-bottom: 20px;
+    margin-bottom: 14px;
     background: var(--surface-soft);
     padding: 15px;
     border-radius: var(--radius-lg);
     border: 1px solid var(--line-soft);
+  }
+
+  .cutoff-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #312e81;
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    margin-bottom: 20px;
+    font-size: 12.5px;
+  }
+  .cutoff-banner strong {
+    font-weight: 700;
+  }
+  .cutoff-rules-pill {
+    display: inline-flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #4338ca;
+    font-weight: 600;
+  }
+  .cutoff-rules-pill span {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid #c7d2fe;
+    padding: 2px 9px;
+    border-radius: 999px;
   }
 
   .field {
@@ -1026,11 +1058,18 @@
       <!-- FILTER DASHBOARD -->
       <div class="dashboard-filters">
         <div class="field">
+          <label for="dashPeriodMode">Mode Periode</label>
+          <select id="dashPeriodMode">
+            <option value="closing" selected>Periode Gaji (Closing)</option>
+            <option value="calendar">Kalender Biasa (Tgl 1 - Akhir)</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="dashYear">Tahun</label>
           <select id="dashYear"><option value="">Semua Tahun</option></select>
         </div>
         <div class="field">
-          <label for="dashMonth">Bulan</label>
+          <label for="dashMonth" id="dashMonthLabel">Bulan Closing</label>
           <select id="dashMonth">
             <option value="">Semua Bulan</option>
             <option value="01">Januari</option><option value="02">Februari</option>
@@ -1066,6 +1105,15 @@
         <div class="field">
           <label for="dashName">Pilih Nama</label>
           <select id="dashName"><option value="">Semua Nama</option></select>
+        </div>
+      </div>
+
+      <!-- INFO RENTANG PERIODE CLOSING -->
+      <div class="cutoff-banner" id="cutoffInfoBanner">
+        <div id="cutoffRangeText"><strong>Periode Aktif:</strong> Semua waktu</div>
+        <div class="cutoff-rules-pill">
+          <span>KBM: Tgl 15 bln lalu – Tgl 16</span>
+          <span>Kobin: Tgl 20 bln lalu – Tgl 21</span>
         </div>
       </div>
 
@@ -1311,12 +1359,19 @@ let isAdmin = false;
 let records = [];
 let selectedRecordId = null;
 let currentPage = 1;
+let latestLoadRequestId = 0;
 let trendChartInstance = null;
 let deptChartInstance = null;
 let dayTypeChartInstance = null;
 let topPeopleChartInstance = null;
 
 const $ = id => document.getElementById(id);
+
+const MONTH_NAMES_ID = {
+  '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+  '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+  '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+};
 
 const HOLIDAYS_BY_YEAR = {
   '2026': new Set([
@@ -1344,8 +1399,9 @@ function normalizeKey(str) {
 
 function getPersonUniqueKey(r) {
   const nik = normalizeKey(r.nik);
-  if (nik) return `nik:${nik}`;
   const name = normalizeKey(r.name);
+  if (nik && name) return `nik:${nik}|name:${name}`;
+  if (nik) return `nik:${nik}`;
   return name ? `name:${name}` : '';
 }
 
@@ -1365,6 +1421,147 @@ function formatDisplayName(str) {
 function formatNum(num) {
   const rounded = Math.round((Number(num) || 0) * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
+}
+
+function formatDateIndoReadable(ymd) {
+  if (!ymd) return '-';
+  const parts = ymd.split('-');
+  if (parts.length !== 3) return ymd;
+  const dayNum = Number(parts[2]);
+  const monthShort = (MONTH_NAMES_ID[parts[1]] || parts[1]).slice(0, 3);
+  return `${dayNum} ${monthShort} ${parts[0]}`;
+}
+
+function getPrevYearMonth(yearStr, monthStr) {
+  const y = Number(yearStr);
+  const m = Number(monthStr);
+  if (m === 1) {
+    return { year: String(y - 1), month: '12' };
+  }
+  return { year: String(y), month: String(m - 1).padStart(2, '0') };
+}
+
+function getCategoryCutoffRule(categoryRaw) {
+  const key = normalizeKey(categoryRaw);
+  // Pencocokan kata utuh agar "Non-KBM" tidak terbaca sebagai "KBM"
+  if (/\bkbm\b/.test(key) && !/\bnon[\s-]?kbm\b/.test(key)) {
+    return { type: 'kbm', startDay: 15, endDay: 16 };
+  }
+  if (/\bkobin\b/.test(key) && !/\bnon[\s-]?kobin\b/.test(key)) {
+    return { type: 'kobin', startDay: 20, endDay: 21 };
+  }
+  return { type: 'calendar', startDay: 1, endDay: 31 };
+}
+
+function getCutoffBounds(yearStr, monthStr, categoryRaw) {
+  const rule = getCategoryCutoffRule(categoryRaw);
+  if (rule.type === 'kbm' || rule.type === 'kobin') {
+    const prev = getPrevYearMonth(yearStr, monthStr);
+    const start = `${prev.year}-${prev.month}-${String(rule.startDay).padStart(2, '0')}`;
+    const end = `${yearStr}-${monthStr}-${String(rule.endDay).padStart(2, '0')}`;
+    return { start, end, rule };
+  }
+  const lastDay = new Date(Number(yearStr), Number(monthStr), 0).getDate();
+  return {
+    start: `${yearStr}-${monthStr}-01`,
+    end: `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`,
+    rule
+  };
+}
+
+function matchesPeriodFilter(record, year, month, categoryFilter, periodMode) {
+  if (!record.date) return false;
+  const [rYear, rMonth] = record.date.split('-');
+
+  if (periodMode === 'calendar') {
+    const matchYear = !year || rYear === year;
+    const matchMonth = !month || rMonth === month;
+    return matchYear && matchMonth;
+  }
+
+  // Mode Periode Gaji (Closing)
+  const effectiveCategory = categoryFilter || record.category;
+
+  if (year && month) {
+    const { start, end } = getCutoffBounds(year, month, effectiveCategory);
+    return record.date >= start && record.date <= end;
+  }
+
+  if (year && !month) {
+    const { start } = getCutoffBounds(year, '01', effectiveCategory);
+    const { end } = getCutoffBounds(year, '12', effectiveCategory);
+    return record.date >= start && record.date <= end;
+  }
+
+  if (!year && month) {
+    const candidateYears = [rYear, String(Number(rYear) + 1)];
+    return candidateYears.some(yCandidate => {
+      const { start, end } = getCutoffBounds(yCandidate, month, effectiveCategory);
+      return record.date >= start && record.date <= end;
+    });
+  }
+
+  return true;
+}
+
+function updateCutoffBanner() {
+  const banner = $('cutoffRangeText');
+  const monthLabelEl = $('dashMonthLabel');
+  if (!banner) return;
+
+  const periodMode = $('dashPeriodMode').value;
+  if (monthLabelEl) {
+    monthLabelEl.textContent = periodMode === 'closing' ? 'Bulan Closing' : 'Bulan Kalender';
+  }
+
+  const year = $('dashYear').value;
+  const month = $('dashMonth').value;
+  const category = $('dashCategory').value;
+  const monthLabel = month ? MONTH_NAMES_ID[month] : '';
+
+  if (periodMode === 'calendar') {
+    if (year && month) {
+      banner.innerHTML = `<strong>Periode Kalender:</strong> ${monthLabel} ${year} (Tgl 1 s/d akhir bulan)`;
+    } else if (year) {
+      banner.innerHTML = `<strong>Periode Kalender:</strong> Tahun ${year} (Januari – Desember)`;
+    } else if (month) {
+      banner.innerHTML = `<strong>Periode Kalender:</strong> Bulan ${monthLabel} (semua tahun)`;
+    } else {
+      banner.innerHTML = `<strong>Periode Kalender:</strong> Semua data tanpa batas tanggal`;
+    }
+    return;
+  }
+
+  // Mode Periode Gaji (Closing)
+  if (year && month) {
+    if (category) {
+      const { start, end } = getCutoffBounds(year, month, category);
+      banner.innerHTML = `<strong>Closing ${esc(monthLabel)} ${esc(year)} (${esc(category.toUpperCase())}):</strong> ${formatDateIndoReadable(start)} s/d ${formatDateIndoReadable(end)}`;
+    } else {
+      const kbm = getCutoffBounds(year, month, 'kbm');
+      const kobin = getCutoffBounds(year, month, 'kobin');
+      banner.innerHTML = `<strong>Closing ${esc(monthLabel)} ${esc(year)}:</strong> KBM (${formatDateIndoReadable(kbm.start)} – ${formatDateIndoReadable(kbm.end)}) &bull; Kobin (${formatDateIndoReadable(kobin.start)} – ${formatDateIndoReadable(kobin.end)})`;
+    }
+  } else if (year && !month) {
+    if (category) {
+      const { start } = getCutoffBounds(year, '01', category);
+      const { end } = getCutoffBounds(year, '12', category);
+      banner.innerHTML = `<strong>Tahun Buku ${esc(year)} (${esc(category.toUpperCase())}):</strong> ${formatDateIndoReadable(start)} s/d ${formatDateIndoReadable(end)}`;
+    } else {
+      banner.innerHTML = `<strong>Tahun Buku ${esc(year)}:</strong> Closing Januari ${esc(year)} s/d Closing Desember ${esc(year)}`;
+    }
+  } else if (!year && month) {
+    const rule = getCategoryCutoffRule(category);
+    if (rule.type === 'kbm') {
+      banner.innerHTML = `<strong>Closing Bulan ${esc(monthLabel)} (KBM):</strong> Tgl 15 bulan sebelumnya s/d Tgl 16 ${esc(monthLabel)}`;
+    } else if (rule.type === 'kobin') {
+      banner.innerHTML = `<strong>Closing Bulan ${esc(monthLabel)} (Kobin):</strong> Tgl 20 bulan sebelumnya s/d Tgl 21 ${esc(monthLabel)}`;
+    } else {
+      banner.innerHTML = `<strong>Closing Bulan ${esc(monthLabel)}:</strong> KBM (Tgl 15 – 16) &bull; Kobin (Tgl 20 – 21)`;
+    }
+  } else {
+    banner.innerHTML = `<strong>Periode Closing Aktif:</strong> Pilih <em>Tahun</em> &amp; <em>Bulan Closing</em> untuk memfilter rentang tanggal gaji`;
+  }
 }
 
 function buildUniqueOptions(rawValues, formatFn = s => s.trim()) {
@@ -1576,6 +1773,9 @@ function highlightActiveFilters() {
     const el = $(id);
     if (el) el.classList.toggle('filter-active', Boolean(el.value));
   });
+  const pm = $('dashPeriodMode');
+  if (pm) pm.classList.toggle('filter-active', pm.value === 'calendar');
+
   const ns = $('dashNameSearch');
   if (ns) ns.classList.toggle('filter-active', Boolean(ns.value.trim()));
 }
@@ -1585,13 +1785,17 @@ function renderEmployeeDetailCard(rows) {
   const searchNameRaw = $('dashNameSearch').value.trim();
   const card = $('employeeDetailCard');
 
-  const uniqueNameKeysInRows = [...new Set(rows.map(r => normalizeKey(r.name)).filter(Boolean))];
+  const uniquePersonKeysInRows = [...new Set(rows.map(getPersonUniqueKey).filter(Boolean))];
   const hasNameFilter = Boolean(selectedNameKey || searchNameRaw);
 
   let personRows = [];
   if (selectedNameKey) {
-    personRows = rows.filter(r => normalizeKey(r.name) === selectedNameKey);
-  } else if (searchNameRaw && uniqueNameKeysInRows.length === 1) {
+    const matchedByName = rows.filter(r => normalizeKey(r.name) === selectedNameKey);
+    const distinctPeople = [...new Set(matchedByName.map(getPersonUniqueKey).filter(Boolean))];
+    if (distinctPeople.length === 1) {
+      personRows = matchedByName;
+    }
+  } else if (searchNameRaw && uniquePersonKeysInRows.length === 1) {
     personRows = rows;
   }
 
@@ -1743,7 +1947,18 @@ function selectRecord(id, jumpToDashboard = false) {
 }
 
 function populateFilterOptions() {
-  const years = [...new Set(records.map(r => r.date ? r.date.split('-')[0] : null).filter(Boolean))].sort().reverse();
+  const yearSet = new Set();
+  records.forEach(r => {
+    if (!r.date) return;
+    const [y, m, d] = r.date.split('-').map(Number);
+    yearSet.add(String(y));
+    const rule = getCategoryCutoffRule(r.category);
+    if (m === 12 && d >= rule.startDay) {
+      yearSet.add(String(y + 1));
+    }
+  });
+  const years = [...yearSet].sort().reverse();
+
   const categoryOptions = buildUniqueOptions(records.map(r => r.category));
   const deptOptions = buildUniqueOptions(records.map(r => r.department), formatDisplayName);
   const nameOptions = buildUniqueOptions(records.map(r => r.name), formatDisplayName);
@@ -1775,6 +1990,7 @@ function populateFilterOptions() {
 }
 
 function resetFilters() {
+  $('dashPeriodMode').value = 'closing';
   $('dashYear').value = '';
   $('dashMonth').value = '';
   $('dashCategory').value = '';
@@ -1790,6 +2006,7 @@ function resetFilters() {
 }
 
 function getFilteredRecords(includeSearch = false) {
+  const periodMode = $('dashPeriodMode').value;
   const year = $('dashYear').value;
   const month = $('dashMonth').value;
   const category = $('dashCategory').value;
@@ -1802,12 +2019,10 @@ function getFilteredRecords(includeSearch = false) {
   return records
     .filter(r => {
       if (!r.date) return false;
-      const [rYear, rMonth] = r.date.split('-');
       const computedDayType = getDayCategory(r.date);
       const rNameKey = normalizeKey(r.name);
 
-      const matchYear = !year || rYear === year;
-      const matchMonth = !month || rMonth === month;
+      const matchPeriod = matchesPeriodFilter(r, year, month, category, periodMode);
       const matchCategory = !category || normalizeKey(r.category) === category;
       const matchDayType = !dayType || computedDayType === dayType;
       const matchDept = !dept || normalizeKey(r.department) === dept;
@@ -1816,7 +2031,7 @@ function getFilteredRecords(includeSearch = false) {
       const matchSearch = !q || [r.date, r.category, r.nik, r.name, r.department, r.description, computedDayType]
         .some(field => normalizeKey(field).includes(q));
 
-      return matchYear && matchMonth && matchCategory && matchDayType && matchDept &&
+      return matchPeriod && matchCategory && matchDayType && matchDept &&
         matchNameSelect && matchNameSearch && matchSearch;
     })
     .sort(compareDateDesc);
@@ -1853,8 +2068,24 @@ function updateSummaryCardsAndInsight(rows) {
   const topDeptEntry = Object.entries(byDept).sort((a, b) => b[1] - a[1])[0];
   const topDayEntry = Object.entries(byDayType).sort((a, b) => b[1] - a[1])[0];
 
+  const periodMode = $('dashPeriodMode').value;
+  const year = $('dashYear').value;
+  const month = $('dashMonth').value;
+  const category = $('dashCategory').value;
+
+  let periodNote = '';
+  if (periodMode === 'closing' && year && month) {
+    const mName = MONTH_NAMES_ID[month];
+    if (category) {
+      const { start, end } = getCutoffBounds(year, month, category);
+      periodNote = ` [Periode Closing ${mName} ${year}: ${start} s/d ${end}]`;
+    } else {
+      periodNote = ` [Periode Closing ${mName} ${year}: KBM tgl 15–16, Kobin tgl 20–21]`;
+    }
+  }
+
   const parts = [
-    `Tercatat ${rows.length} pengajuan lembur dengan total ${formatNum(totalHours)} jam dari ${uniquePeople} orang (rata-rata ${formatNum(avgPerPerson)} jam/orang).`
+    `Tercatat ${rows.length} pengajuan lembur${periodNote} dengan total ${formatNum(totalHours)} jam dari ${uniquePeople} orang (rata-rata ${formatNum(avgPerPerson)} jam/orang).`
   ];
   if (topDateEntry) parts.push(`Puncak tertinggi pada ${topDateEntry[0]} (${formatNum(topDateEntry[1])} jam).`);
   if (topDeptEntry) parts.push(`Bagian tertinggi: ${topDeptEntry[0]} (${formatNum(topDeptEntry[1])} jam).`);
@@ -1898,21 +2129,21 @@ function renderPagination(totalItems) {
 
   let html = '';
   if (totalPages > 5) {
-    html += `<button class="outline page-btn" type="button" onclick="goToPage(1, ${totalPages})" ${currentPage <= 1 ? 'disabled' : ''} title="Halaman Pertama">«</button>`;
+    html += `<button class="outline page-btn" type="button" data-page="1" data-total="${totalPages}" ${currentPage <= 1 ? 'disabled' : ''} title="Halaman Pertama">«</button>`;
   }
-  html += `<button class="outline page-btn" type="button" onclick="goToPage(${currentPage - 1}, ${totalPages})" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>`;
+  html += `<button class="outline page-btn" type="button" data-page="${currentPage - 1}" data-total="${totalPages}" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>`;
 
   for (let p = 1; p <= totalPages; p++) {
     if (p === 1 || p === totalPages || (p >= currentPage - 1 && p <= currentPage + 1)) {
-      html += `<button class="outline page-btn ${p === currentPage ? 'active' : ''}" type="button" onclick="goToPage(${p}, ${totalPages})">${p}</button>`;
+      html += `<button class="outline page-btn ${p === currentPage ? 'active' : ''}" type="button" data-page="${p}" data-total="${totalPages}">${p}</button>`;
     } else if (p === currentPage - 2 || p === currentPage + 2) {
       html += `<span class="page-ellipsis">...</span>`;
     }
   }
 
-  html += `<button class="outline page-btn" type="button" onclick="goToPage(${currentPage + 1}, ${totalPages})" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>`;
+  html += `<button class="outline page-btn" type="button" data-page="${currentPage + 1}" data-total="${totalPages}" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>`;
   if (totalPages > 5) {
-    html += `<button class="outline page-btn" type="button" onclick="goToPage(${totalPages}, ${totalPages})" ${currentPage >= totalPages ? 'disabled' : ''} title="Halaman Terakhir">»</button>`;
+    html += `<button class="outline page-btn" type="button" data-page="${totalPages}" data-total="${totalPages}" ${currentPage >= totalPages ? 'disabled' : ''} title="Halaman Terakhir">»</button>`;
   }
 
   controls.innerHTML = html;
@@ -1920,6 +2151,7 @@ function renderPagination(totalItems) {
 
 function renderTable(syncDashboard = true) {
   highlightActiveFilters();
+  updateCutoffBanner();
   const tableRows = getFilteredRecords(true);
   const pageSize = getPageSize();
   const totalPages = Math.max(1, Math.ceil(tableRows.length / pageSize));
@@ -1935,13 +2167,13 @@ function renderTable(syncDashboard = true) {
     const dayCat = getDayCategory(r.date);
     const dayClass = dayCat === 'Hari Libur Nasional' ? 'holiday' : (dayCat === 'Hari Minggu' ? 'sunday' : '');
     const actionCell = isAdmin
-      ? `<td style="text-align: center;" onclick="event.stopPropagation()">
-           <button class="danger small" type="button" onclick="deleteRecord('${esc(r.id)}', this)">Hapus</button>
+      ? `<td style="text-align: center;">
+           <button class="danger small" type="button" data-action="delete" data-id="${esc(r.id)}">Hapus</button>
          </td>`
       : '';
 
     return `
-      <tr class="${isSel ? 'selected' : ''}" onclick="selectRecord('${esc(r.id)}', true)" title="Klik baris untuk melihat detail di Dashboard">
+      <tr class="${isSel ? 'selected' : ''}" data-row-id="${esc(r.id)}" title="Klik baris untuk melihat detail di Dashboard">
         <td>
           <strong>${esc(r.date)}</strong>
           <span class="tag-day ${dayClass}">${esc(dayCat)}</span>
@@ -2146,6 +2378,7 @@ function setRefreshButtonsLoading(loading) {
 }
 
 function loadData(showMessage = false) {
+  const reqId = ++latestLoadRequestId;
   setRefreshButtonsLoading(true);
   $('emptyState').style.display = 'block';
   $('emptyState').textContent = 'Memuat data dari Google Sheets...';
@@ -2153,6 +2386,7 @@ function loadData(showMessage = false) {
 
   runBackend('listRecords')
     .then(data => {
+      if (reqId !== latestLoadRequestId) return;
       records = Array.isArray(data)
         ? data.map((item, idx) => normalizeRecord(item, idx)).sort(compareDateDesc)
         : [];
@@ -2168,17 +2402,20 @@ function loadData(showMessage = false) {
       if (showMessage) toast('Data berhasil diperbarui.');
     })
     .catch(err => {
+      if (reqId !== latestLoadRequestId) return;
       $('emptyState').textContent = 'Gagal memuat data.';
       $('lastSyncBadge').textContent = 'Gagal sinkronisasi';
       $('syncDot').className = 'dot error';
       toast(err && err.message ? err.message : 'Gagal memuat data.', true);
     })
     .finally(() => {
-      setRefreshButtonsLoading(false);
+      if (reqId === latestLoadRequestId) {
+        setRefreshButtonsLoading(false);
+      }
     });
 }
 
-window.deleteRecord = (id, btnEl) => {
+function deleteRecord(id, btnEl) {
   if (!isAdmin) {
     openLogin();
     toast('Silakan login sebagai admin untuk menghapus data.', true);
@@ -2197,9 +2434,29 @@ window.deleteRecord = (id, btnEl) => {
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Hapus'; }
       toast(err && err.message ? err.message : 'Gagal menghapus data.', true);
     });
-};
+}
 
-['dashYear', 'dashMonth', 'dashCategory', 'dashDayType', 'dashDept', 'dashName'].forEach(id => {
+/* EVENT DELEGATION UNTUK TABEL & PAGINATION */
+$('tableBody').addEventListener('click', e => {
+  const delBtn = e.target.closest('button[data-action="delete"]');
+  if (delBtn) {
+    e.stopPropagation();
+    deleteRecord(delBtn.dataset.id, delBtn);
+    return;
+  }
+  const row = e.target.closest('tr[data-row-id]');
+  if (row) {
+    selectRecord(row.dataset.rowId, true);
+  }
+});
+
+$('paginationControls').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-page]');
+  if (!btn || btn.disabled) return;
+  goToPage(Number(btn.dataset.page), Number(btn.dataset.total));
+});
+
+['dashPeriodMode', 'dashYear', 'dashMonth', 'dashCategory', 'dashDayType', 'dashDept', 'dashName'].forEach(id => {
   $(id).addEventListener('change', () => {
     if (id === 'dashName') {
       if ($('dashName').value) {
